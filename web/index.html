@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SignAvatar — 台灣手語虛擬人</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='13' font-size='13'>🤟</text></svg>">
+<style>
+  :root {
+    --bg: #0b0d10;
+    --panel: #12151a;
+    --line: #232830;
+    --ink: #e8e4d9;
+    --ink-dim: #6f7783;
+    --left: #4fd8e8;
+    --right: #ffb454;
+    --mono: "Berkeley Mono", "JetBrains Mono", "IBM Plex Mono", "SF Mono",
+            ui-monospace, Menlo, monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--mono);
+    overflow-x: hidden;
+  }
+  #watermark {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: min(55vh, 55vw);
+    color: rgba(232, 228, 217, 0.025);
+    pointer-events: none;
+    font-weight: 700;
+    z-index: 0;
+  }
+  main {
+    position: relative;
+    z-index: 1;
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 8vh 1.5rem 4rem;
+  }
+
+  /* ── hero ───────────────────────────────────────────── */
+  .hero .kicker {
+    color: var(--right);
+    letter-spacing: 0.35em;
+    font-size: 0.72rem;
+    margin-bottom: 1rem;
+  }
+  .hero h1 {
+    font-size: clamp(2rem, 5.5vw, 3.4rem);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1.15;
+  }
+  .hero h1 b { color: var(--right); }
+  .hero p {
+    margin-top: 1rem;
+    color: var(--ink-dim);
+    font-size: 0.85rem;
+    line-height: 1.8;
+    max-width: 46ch;
+  }
+
+  /* ── mode cards ─────────────────────────────────────── */
+  .modes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.2rem;
+    margin-top: 3.2rem;
+  }
+  @media (max-width: 760px) { .modes { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 1.3rem 1.3rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    min-height: 320px;
+  }
+  .card h2 {
+    font-size: 0.8rem;
+    letter-spacing: 0.22em;
+    font-weight: 400;
+    color: var(--ink);
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+  }
+  .card h2 .tag { color: var(--ink-dim); font-size: 0.62rem; letter-spacing: 0.1em; }
+  .card .hint { color: var(--ink-dim); font-size: 0.7rem; line-height: 1.7; }
+
+  /* library list */
+  #library { display: flex; flex-direction: column; gap: 0.4rem; overflow-y: auto; max-height: 330px; }
+  .rec {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    cursor: pointer;
+    text-decoration: none;
+    color: inherit;
+    transition: border-color 0.12s;
+  }
+  .rec:hover { border-color: var(--right); }
+  .rec .dot { color: var(--right); }
+  .rec .label {
+    font-weight: 700;
+    font-size: 0.85rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rec .meta { margin-left: auto; color: var(--ink-dim); font-size: 0.66rem; white-space: nowrap; }
+  .rec .novideo { color: var(--ink-dim); font-size: 0.62rem; border: 1px solid var(--line); padding: 0 0.3rem; border-radius: 2px; }
+
+  /* upload zone */
+  #dropzone {
+    flex: 1;
+    border: 2px dashed var(--line);
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.7rem;
+    color: var(--ink-dim);
+    font-size: 0.75rem;
+    cursor: pointer;
+    text-align: center;
+    padding: 1rem;
+    transition: border-color 0.12s;
+  }
+  #dropzone:hover, #dropzone.over { border-color: var(--right); color: var(--ink); }
+  #dropzone .big { font-size: 2rem; }
+  #upload-progress { display: none; flex: 1; flex-direction: column; justify-content: center; gap: 0.9rem; }
+  #upload-progress.active { display: flex; }
+  .bar { height: 5px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0%; background: var(--right); transition: width 0.3s; }
+  #upload-status { font-size: 0.75rem; color: var(--ink); }
+  #upload-sub { font-size: 0.66rem; color: var(--ink-dim); }
+  #upload-error { color: #ff6b6b; font-size: 0.72rem; display: none; }
+
+  footer {
+    margin-top: 3.5rem;
+    color: var(--ink-dim);
+    font-size: 0.64rem;
+    letter-spacing: 0.08em;
+    line-height: 1.9;
+  }
+  footer a { color: var(--ink-dim); }
+</style>
+</head>
+<body>
+<div id="watermark">手語</div>
+<main>
+  <section class="hero">
+    <div class="kicker">TAIWAN SIGN LANGUAGE AVATAR</div>
+    <h1><b>Sign</b>Avatar<br>台灣手語虛擬人</h1>
+    <p>把手語影片轉成 3D 虛擬人動作:上傳影片自動辨識手部、身體與表情,
+    以骨架或 VRM 虛擬人重現,並支援詞彙標註與文字合成手語。</p>
+  </section>
+
+  <section class="modes" style="margin-top:3.2rem;grid-template-columns:2fr 1.2fr 1fr 1fr">
+    <a class="card" href="generate.html" style="text-decoration:none;color:inherit;display:block">
+      <h2>🤟 手語生成 <span class="tag">文字 → 臺灣手語</span></h2>
+      <div class="hint">輸入中文句子,AI 翻成自然手語語序(時間詞前置、否定後置、
+      疑問表情),虛擬人即時打出手語。詞彙來自文化部臺灣手語語料庫。</div>
+    </a>
+    <a class="card" href="signbridge.html" style="text-decoration:none;color:inherit;display:block">
+      <h2>🌉 手譯橋整合 <span class="tag">TKU</span></h2>
+      <div class="hint">保留 SignBridge 入口風格,改接 SignAvatar API、
+      真實詞庫與 VRM 虛擬人播放。</div>
+    </a>
+    <a class="card" href="corpus.html" style="text-decoration:none;color:inherit;display:block">
+      <h2>📊 詞庫總覽 <span class="tag">DATA</span></h2>
+      <div class="hint">可用詞彙、平行例句與語料統計;
+      點任何詞或例句直接生成。</div>
+    </a>
+    <a class="card" href="sources.html" style="text-decoration:none;color:inherit;display:block">
+      <h2>📜 資料來源 <span class="tag">PROVENANCE</span></h2>
+      <div class="hint">每個詞的出處、授權與抓取記錄;
+      可逐詞追溯到原始影片。</div>
+    </a>
+  </section>
+
+  <section class="modes" style="margin-top:1.2rem">
+    <div class="card">
+      <h2>📚 內建影片庫 <span class="tag">已分析</span></h2>
+      <div class="hint">已完成辨識的錄製,點選直接進入檢視器。</div>
+      <div id="library"><span class="hint">載入中…</span></div>
+    </div>
+
+    <div class="card">
+      <h2>⬆ 上傳影片分析 <span class="tag">MP4 / WEBM / MOV</span></h2>
+      <div class="hint">單人、正面、手部清楚的手語影片效果最好。
+      分析完成後會自動進入檢視器並加入影片庫。</div>
+      <div id="dropzone">
+        <div class="big">⇣</div>
+        <div>拖放影片到這裡,或點擊選擇檔案</div>
+      </div>
+      <input type="file" id="file-input" accept="video/*" style="display:none">
+      <div id="upload-progress">
+        <div id="upload-status">上傳中…</div>
+        <div class="bar"><i id="bar-fill"></i></div>
+        <div id="upload-sub"></div>
+      </div>
+      <div id="upload-error"></div>
+    </div>
+  </section>
+
+  <footer>
+    SignAvatar — capture → landmarks → avatar ·
+    <a href="viewer.html">直接開啟檢視器 ▸</a>
+  </footer>
+</main>
+
+<script>
+"use strict";
+
+/* ── library ────────────────────────────────────────────── */
+function viewerUrl(entry) {
+  let url = `viewer.html?rec=${encodeURIComponent(entry.name)}`;
+  if (entry.video) url += `&video=${encodeURIComponent(entry.video)}`;
+  return url;
+}
+
+async function loadLibrary() {
+  const box = document.getElementById("library");
+  try {
+    const res = await fetch("library", { cache: "no-store" });
+    const { recordings } = await res.json();
+    if (!recordings.length) {
+      box.innerHTML = `<span class="hint">還沒有分析過的影片 — 先上傳一支吧。</span>`;
+      return;
+    }
+    box.innerHTML = "";
+    for (const r of recordings) {
+      const a = document.createElement("a");
+      a.className = "rec";
+      a.href = viewerUrl(r);
+      a.innerHTML =
+        `<span class="dot">▸</span><span class="label">${r.label}</span>` +
+        (r.video ? "" : `<span class="novideo">無影片</span>`) +
+        `<span class="meta">${r.duration.toFixed(1)}s · ${r.frames}f</span>`;
+      box.appendChild(a);
+    }
+  } catch {
+    box.innerHTML = `<span class="hint">無法載入清單(server 未啟動?)</span>`;
+  }
+}
+
+/* ── upload → analyze → enter viewer only when done ─────── */
+const dropzone = document.getElementById("dropzone");
+const progress = document.getElementById("upload-progress");
+const errBox = document.getElementById("upload-error");
+
+dropzone.onclick = () => document.getElementById("file-input").click();
+document.getElementById("file-input").onchange = e => {
+  if (e.target.files[0]) uploadVideo(e.target.files[0]);
+  e.target.value = "";
+};
+window.addEventListener("dragover", e => { e.preventDefault(); dropzone.classList.add("over"); });
+window.addEventListener("dragleave", () => dropzone.classList.remove("over"));
+window.addEventListener("drop", e => {
+  e.preventDefault();
+  dropzone.classList.remove("over");
+  const f = [...e.dataTransfer.files].find(f => f.type.startsWith("video/"));
+  if (f) uploadVideo(f);
+});
+
+function fail(text) {
+  errBox.textContent = `分析失敗:${text}`;
+  errBox.style.display = "block";
+  progress.classList.remove("active");
+  dropzone.style.display = "flex";
+}
+
+async function uploadVideo(file) {
+  errBox.style.display = "none";
+  dropzone.style.display = "none";
+  progress.classList.add("active");
+  document.getElementById("upload-status").textContent = `上傳中:${file.name}`;
+  document.getElementById("upload-sub").textContent = `${(file.size / 1e6).toFixed(1)} MB`;
+  try {
+    const res = await fetch("upload", {
+      method: "POST",
+      headers: { "X-Filename": encodeURIComponent(file.name) },
+      body: file,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      return fail(err.error || `HTTP ${res.status}`);
+    }
+    poll();
+  } catch (ex) {
+    fail(ex.message);
+  }
+}
+
+async function poll() {
+  let s;
+  try {
+    s = await (await fetch("extract/status", { cache: "no-store" })).json();
+  } catch { return setTimeout(poll, 1200); }
+  if (s.state === "running") {
+    document.getElementById("upload-status").textContent = `分析中:${s.name || ""}`;
+    const pct = s.total ? Math.round((s.done / s.total) * 100) : 0;
+    document.getElementById("bar-fill").style.width = `${pct}%`;
+    document.getElementById("upload-sub").textContent =
+      s.total ? `${s.done} / ${s.total} 幀(${pct}%)` : `${s.done} 幀…`;
+    setTimeout(poll, 500);
+  } else if (s.state === "done") {
+    document.getElementById("bar-fill").style.width = "100%";
+    document.getElementById("upload-status").textContent = "分析完成,進入檢視器…";
+    const recName = s.name.replace(/\.[^.]+$/, ".json");
+    const entry = { name: recName, video: `videos/${s.name}` };
+    setTimeout(() => { location.href = viewerUrl(entry); }, 600);
+  } else if (s.state === "error") {
+    fail(s.error || "unknown");
+  } else {
+    setTimeout(poll, 800);
+  }
+}
+
+loadLibrary();
+</script>
+</body>
+</html>

@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>手譯橋 SignBridge x SignAvatar</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='13' font-size='13'>🤟</text></svg>">
+<style>
+  :root {
+    --ink: #23211e;
+    --paper: #fffaf4;
+    --surface: #ffffff;
+    --line: rgba(35, 33, 30, 0.16);
+    --muted: rgba(35, 33, 30, 0.62);
+    --coral: #e2543f;
+    --teal: #2c7a6f;
+    --mustard: #d89b3f;
+    --navy: #2e3f63;
+    --shadow: rgba(35, 33, 30, 0.08);
+    --mono: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, monospace;
+    --sans: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { min-height: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+  }
+  button, textarea, input, select { font: inherit; }
+  button { cursor: pointer; }
+  .topbar {
+    height: 68px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 0 clamp(18px, 4vw, 48px);
+    border-bottom: 1px solid var(--line);
+    background: rgba(255, 250, 244, 0.92);
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    backdrop-filter: blur(10px);
+  }
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+  }
+  .brand b { color: var(--coral); }
+  .brand small {
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+  }
+  .topbar nav {
+    margin-left: auto;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .topbar a {
+    color: var(--muted);
+    text-decoration: none;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 7px 13px;
+    font-size: 0.82rem;
+  }
+  .topbar a:hover { color: var(--ink); border-color: var(--ink); }
+  main {
+    min-height: calc(100svh - 68px);
+    display: grid;
+    grid-template-columns: minmax(290px, 360px) minmax(0, 1fr) minmax(260px, 320px);
+    gap: 22px;
+    padding: 22px clamp(18px, 4vw, 48px) 34px;
+  }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    box-shadow: 0 14px 32px var(--shadow);
+    padding: 18px;
+    min-width: 0;
+  }
+  .panel h1, .panel h2 {
+    margin: 0 0 16px;
+    font-size: 1rem;
+    letter-spacing: 0.08em;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 14px 0;
+  }
+  .field label, .label {
+    color: var(--muted);
+    font-size: 0.76rem;
+    font-family: var(--mono);
+    letter-spacing: 0.08em;
+  }
+  textarea, input, select {
+    width: 100%;
+    color: var(--ink);
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 11px 12px;
+    outline: none;
+  }
+  textarea {
+    min-height: 110px;
+    resize: vertical;
+    line-height: 1.7;
+  }
+  textarea:focus, input:focus, select:focus { border-color: var(--ink); }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    border: 1px solid var(--ink);
+    background: var(--ink);
+    color: #fff;
+    border-radius: 999px;
+    padding: 10px 16px;
+    font-weight: 700;
+  }
+  .btn.secondary {
+    background: transparent;
+    color: var(--ink);
+  }
+  .btn.subtle {
+    border-color: var(--line);
+    color: var(--muted);
+    background: transparent;
+    font-weight: 500;
+  }
+  .btn:disabled { opacity: 0.48; cursor: wait; }
+  .chips {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .chip, .token {
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 7px 12px;
+    font-size: 0.88rem;
+  }
+  .chip:hover { border-color: var(--ink); }
+  .tokens {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 38px;
+  }
+  .token {
+    border-color: var(--ink);
+    background: #fff;
+  }
+  .token.active {
+    background: var(--coral);
+    border-color: var(--coral);
+    color: #fff;
+  }
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    border-radius: 4px;
+    padding: 3px 8px;
+    color: #fff;
+    background: var(--teal);
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+  }
+  .tag.warn { background: var(--mustard); }
+  .tag.err { background: var(--coral); }
+  .status {
+    min-height: 46px;
+    color: var(--muted);
+    line-height: 1.7;
+    border-left: 3px solid var(--mustard);
+    padding-left: 12px;
+    font-size: 0.88rem;
+  }
+  .stage-shell {
+    position: relative;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+  }
+  .stage-head {
+    height: 52px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .stage-head select { width: auto; min-width: 160px; padding: 7px 10px; }
+  .stage {
+    position: relative;
+    flex: 1;
+    min-height: 560px;
+    background:
+      radial-gradient(circle at 50% 80%, rgba(216, 155, 63, 0.22), transparent 35%),
+      linear-gradient(180deg, #fff 0%, #fff7ed 100%);
+  }
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+  }
+  canvas:active { cursor: grabbing; }
+  .loading {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    letter-spacing: 0.14em;
+    pointer-events: none;
+  }
+  .metrics {
+    display: grid;
+    gap: 10px;
+  }
+  .metric {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 12px;
+  }
+  .metric span {
+    display: block;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    margin-bottom: 4px;
+  }
+  .metric b { font-size: 1.35rem; }
+  .file-row input { display: none; }
+  .progress {
+    height: 8px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(35, 33, 30, 0.08);
+    margin-top: 10px;
+  }
+  .progress i {
+    display: block;
+    height: 100%;
+    width: 0%;
+    background: var(--teal);
+    transition: width 0.2s ease;
+  }
+  @media (max-width: 1100px) {
+    main { grid-template-columns: 1fr; }
+    .stage { min-height: 520px; }
+  }
+  @media (max-width: 560px) {
+    .topbar { align-items: flex-start; height: auto; padding-block: 14px; flex-direction: column; }
+    .topbar nav { margin-left: 0; }
+    main { padding-inline: 14px; }
+    .stage { min-height: 440px; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><b>手譯橋</b><span>SignBridge</span><small>x SignAvatar</small></div>
+  <nav>
+    <a href="generate.html">原始生成頁</a>
+    <a href="corpus.html">詞庫</a>
+    <a href="viewer.html">檢視器</a>
+  </nav>
+</header>
+
+<main>
+  <section class="panel">
+    <h1>文字轉手語</h1>
+    <div class="field">
+      <label for="apiBase">API</label>
+      <div class="row">
+        <input id="apiBase" value="/api" aria-label="SignAvatar API base">
+        <button class="btn subtle" id="connect">連線</button>
+      </div>
+    </div>
+    <div class="field">
+      <label for="text">台灣口語句子</label>
+      <textarea id="text">財神到</textarea>
+    </div>
+    <div class="field">
+      <span class="label">常用句子</span>
+      <div class="chips" id="quick"></div>
+    </div>
+    <div class="row">
+      <button class="btn" id="go">轉成手語</button>
+      <button class="btn secondary" id="replay" disabled>重播</button>
+    </div>
+    <div class="field">
+      <span class="label">台灣手語語序</span>
+      <div class="tokens" id="tokens"></div>
+      <div class="row" id="tags"></div>
+    </div>
+    <p class="status" id="message">尚未連線</p>
+  </section>
+
+  <section class="panel stage-shell">
+    <div class="stage-head">
+      <strong>3D 虛擬人</strong>
+      <span class="tag" id="playState">待機</span>
+      <span style="flex:1"></span>
+      <select id="model" aria-label="切換虛擬人"></select>
+    </div>
+    <div class="stage" id="stageWrap">
+      <canvas id="stage"></canvas>
+      <div class="loading" id="loading">載入虛擬人...</div>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <h2>資料庫</h2>
+    <div class="metrics">
+      <div class="metric"><span>LEXICON</span><b id="lexiconCount">--</b></div>
+      <div class="metric"><span>RECORDINGS</span><b id="libraryCount">--</b></div>
+      <div class="metric"><span>ACTIVE TOKEN</span><b id="activeToken">--</b></div>
+    </div>
+    <div class="field">
+      <span class="label">影片萃取</span>
+      <div class="row file-row">
+        <input id="videoFile" type="file" accept="video/*">
+        <button class="btn secondary" id="pickVideo">選擇影片</button>
+      </div>
+      <div class="progress"><i id="progressBar"></i></div>
+      <p class="status" id="uploadStatus">等待影片</p>
+    </div>
+  </aside>
+</main>
+
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js" } }
+</script>
+<script type="module" src="avatar3d.js"></script>
+<script src="composer.js"></script>
+<script>
+"use strict";
+
+const QUICK = ["財神到", "迎財神", "接財神", "財源滾滾來", "你好", "謝謝", "我要喝水", "多少錢"];
+
+let LEXICON = {};
+let composed = null;
+let playhead = 0;
+let playing = false;
+let speed = 1;
+let spans = [];
+let lastTick = null;
+const camera = { yaw: 0, pitch: 0.06, dist: 1.45 };
+
+const stage = document.getElementById("stage");
+const stageWrap = document.getElementById("stageWrap");
+const message = document.getElementById("message");
+const playState = document.getElementById("playState");
+const activeToken = document.getElementById("activeToken");
+
+function setMessage(text, kind = "") {
+  message.textContent = text;
+  message.style.borderLeftColor = kind === "err" ? "var(--coral)" : kind === "ok" ? "var(--teal)" : "var(--mustard)";
+}
+
+function setApiBase() {
+  const input = document.getElementById("apiBase");
+  const base = input.value.trim() || "/api";
+  input.value = base;
+  Composer.setApiBase(base);
+  localStorage.setItem("signbridge_api_base", base);
+}
+
+function renderQuick() {
+  const box = document.getElementById("quick");
+  box.innerHTML = "";
+  for (const q of QUICK) {
+    const btn = document.createElement("button");
+    btn.className = "chip";
+    btn.type = "button";
+    btn.textContent = q;
+    btn.onclick = () => {
+      document.getElementById("text").value = q;
+      generate();
+    };
+    box.appendChild(btn);
+  }
+}
+
+function renderTokens(tokens, activeIndex = -1) {
+  const box = document.getElementById("tokens");
+  box.innerHTML = "";
+  tokens.forEach((tok, index) => {
+    const el = document.createElement("span");
+    el.className = "token";
+    el.textContent = tok;
+    el.classList.toggle("active", index === activeIndex);
+    box.appendChild(el);
+  });
+}
+
+function renderTags(t) {
+  const tags = document.getElementById("tags");
+  tags.innerHTML = "";
+  const add = (text, cls = "") => {
+    const tag = document.createElement("span");
+    tag.className = `tag ${cls}`;
+    tag.textContent = text;
+    tags.appendChild(tag);
+  };
+  add(t.source === "llm" ? "AI 翻譯" : "規則式");
+  if (t.question === "yesno") add("疑問", "warn");
+  if (t.question === "wh") add("wh 疑問", "warn");
+  if (t.negation) add("否定", "warn");
+  if (t.unknown && t.unknown.length) add(`略過 ${[...new Set(t.unknown)].join("、")}`, "err");
+}
+
+function computeSpans(tokens) {
+  spans = [];
+  let t = 0;
+  for (const name of tokens) {
+    const entry = LEXICON[name];
+    if (!entry) continue;
+    const start = t;
+    t += Math.max(0.1, Number(entry.end || 0) - Number(entry.start || 0)) + 1 / Composer.COMPOSE_FPS;
+    spans.push({ name, start, end: t });
+    t += 0.25;
+  }
+}
+
+function frameAt(t) {
+  if (!composed || !composed.frames.length) return null;
+  const frames = composed.frames;
+  let lo = 0, hi = frames.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (frames[mid].timestamp <= t) lo = mid; else hi = mid - 1;
+  }
+  return frames[lo];
+}
+
+function updateTokenHighlight(tokens) {
+  let active = -1;
+  for (let i = 0; i < spans.length; i++) {
+    if (playhead >= spans[i].start && playhead <= spans[i].end) {
+      active = i;
+      break;
+    }
+  }
+  renderTokens(tokens, active);
+  activeToken.textContent = active >= 0 ? spans[active].name : "--";
+}
+
+async function refreshMeta() {
+  try {
+    const [lexRes, libRes] = await Promise.all([
+      fetch(Composer.apiUrl("lexicon"), { cache: "no-store" }),
+      fetch(Composer.apiUrl("library"), { cache: "no-store" }),
+    ]);
+    LEXICON = lexRes.ok ? await lexRes.json() : {};
+    const lib = libRes.ok ? await libRes.json() : { recordings: [] };
+    document.getElementById("lexiconCount").textContent = Object.keys(LEXICON).length;
+    document.getElementById("libraryCount").textContent = lib.recordings.length;
+    setMessage("已連線到 SignAvatar API", "ok");
+  } catch (ex) {
+    setMessage(`連線失敗: ${ex.message}`, "err");
+  }
+}
+
+async function loadModels() {
+  try {
+    const res = await fetch(Composer.apiUrl("models.json"), { cache: "no-store" });
+    const { models } = await res.json();
+    const sel = document.getElementById("model");
+    sel.innerHTML = models.map(m => `<option>${m}</option>`).join("");
+    sel.onchange = async () => {
+      document.getElementById("loading").style.display = "flex";
+      await Avatar3D.loadModel(`models/${sel.value}`);
+      document.getElementById("loading").style.display = "none";
+    };
+  } catch {
+    document.getElementById("model").innerHTML = `<option>avatar.vrm</option>`;
+  }
+}
+
+async function bootAvatar() {
+  while (!window.Avatar3D) await new Promise(r => setTimeout(r, 40));
+  await Avatar3D.init(stage);
+  Avatar3D.setCamera(camera);
+  Avatar3D.resize(stageWrap.clientWidth, stageWrap.clientHeight);
+  await loadModels();
+  document.getElementById("loading").style.display = "none";
+}
+
+async function generate() {
+  const text = document.getElementById("text").value.trim();
+  if (!text) {
+    setMessage("請輸入一句中文", "err");
+    return;
+  }
+  const go = document.getElementById("go");
+  go.disabled = true;
+  playState.textContent = "處理中";
+  try {
+    LEXICON = await Composer.loadLexicon();
+    document.getElementById("lexiconCount").textContent = Object.keys(LEXICON).length;
+    const translated = await Composer.translate(text);
+    renderTags(translated);
+    renderTokens(translated.glosses);
+    const built = await Composer.build(translated.glosses, LEXICON, {
+      question: translated.question,
+      negation: translated.negation,
+    });
+    if (!built) {
+      setMessage("詞庫裡沒有可播放的片段", "err");
+      playState.textContent = "待機";
+      return;
+    }
+    composed = built;
+    computeSpans(translated.glosses);
+    playhead = 0;
+    playing = true;
+    document.getElementById("replay").disabled = false;
+    setMessage(`已生成 ${translated.glosses.length} 個手語詞`, "ok");
+    playState.textContent = "播放中";
+  } catch (ex) {
+    setMessage(`生成失敗: ${ex.message}`, "err");
+    playState.textContent = "待機";
+  } finally {
+    go.disabled = false;
+  }
+}
+
+async function uploadVideo(file) {
+  if (!file) return;
+  const status = document.getElementById("uploadStatus");
+  const bar = document.getElementById("progressBar");
+  status.textContent = `上傳中: ${file.name}`;
+  bar.style.width = "8%";
+  try {
+    const res = await fetch(Composer.apiUrl("upload"), {
+      method: "POST",
+      headers: { "X-Filename": encodeURIComponent(file.name) },
+      body: file,
+    });
+    const payload = await res.json();
+    if (!res.ok) throw new Error(payload.error || `upload ${res.status}`);
+    let state = { state: "running", done: 0, total: 0 };
+    while (state.state === "running") {
+      await new Promise(r => setTimeout(r, 500));
+      const sres = await fetch(Composer.apiUrl("extract/status"), { cache: "no-store" });
+      state = await sres.json();
+      const pct = state.total ? Math.round((state.done / state.total) * 100) : 30;
+      bar.style.width = `${Math.min(95, Math.max(12, pct))}%`;
+      status.textContent = `分析中: ${state.done || 0}/${state.total || "?"}`;
+    }
+    if (state.state === "error") throw new Error(state.error || "extract failed");
+    bar.style.width = "100%";
+    status.textContent = `完成: ${state.name || file.name}`;
+    refreshMeta();
+  } catch (ex) {
+    status.textContent = `失敗: ${ex.message}`;
+    bar.style.width = "0%";
+  }
+}
+
+function tick(now) {
+  requestAnimationFrame(tick);
+  if (!window.Avatar3D) return;
+  const dt = lastTick ? (now - lastTick) / 1000 : 0.016;
+  lastTick = now;
+  if (composed) {
+    if (playing) {
+      playhead += dt * speed;
+      const dur = composed.frames[composed.frames.length - 1].timestamp;
+      if (playhead >= dur) {
+        playhead = dur;
+        playing = false;
+        playState.textContent = "完成";
+      }
+      updateTokenHighlight(composed.label.split(" "));
+    }
+    Avatar3D.update(frameAt(playhead), dt);
+  }
+  Avatar3D.setCamera(camera);
+  Avatar3D.render();
+}
+
+let dragging = false, lastX = 0, lastY = 0;
+stage.addEventListener("pointerdown", e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+window.addEventListener("pointerup", () => { dragging = false; });
+window.addEventListener("pointermove", e => {
+  if (!dragging) return;
+  camera.yaw -= (e.clientX - lastX) * 0.006;
+  camera.pitch = Math.max(-0.9, Math.min(0.9, camera.pitch + (e.clientY - lastY) * 0.004));
+  lastX = e.clientX;
+  lastY = e.clientY;
+});
+stage.addEventListener("wheel", e => {
+  e.preventDefault();
+  camera.dist = Math.max(0.5, Math.min(3.5, camera.dist * (1 + e.deltaY * 0.001)));
+}, { passive: false });
+
+window.addEventListener("resize", () => {
+  if (window.Avatar3D) Avatar3D.resize(stageWrap.clientWidth, stageWrap.clientHeight);
+});
+document.getElementById("connect").onclick = () => { setApiBase(); refreshMeta(); };
+document.getElementById("go").onclick = generate;
+document.getElementById("replay").onclick = () => {
+  if (!composed) return;
+  playhead = 0;
+  playing = true;
+  playState.textContent = "播放中";
+};
+document.getElementById("text").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    generate();
+  }
+});
+document.getElementById("pickVideo").onclick = () => document.getElementById("videoFile").click();
+document.getElementById("videoFile").addEventListener("change", e => uploadVideo(e.target.files[0]));
+
+const storedApi = new URLSearchParams(location.search).get("api") ||
+  localStorage.getItem("signbridge_api_base") || "/api";
+document.getElementById("apiBase").value = storedApi;
+setApiBase();
+renderQuick();
+refreshMeta();
+bootAvatar();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
